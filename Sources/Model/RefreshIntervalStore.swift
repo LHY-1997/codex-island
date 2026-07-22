@@ -1,14 +1,12 @@
 import Foundation
 
-/// User-controlled poll cadence for `UsageStore`. The Anthropic
-/// `/api/oauth/usage` endpoint is heavily rate-limited per token, so we
-/// only expose 5min / 15min / 30min — never anything below 5min.
+/// 用户可选的 `UsageStore` 轮询频率，包含需要更频繁更新时使用的 30 秒档位。
 @MainActor
 final class RefreshIntervalStore: ObservableObject {
     static let shared = RefreshIntervalStore()
 
     private static let key = "MacIsland.refreshInterval"
-    static let allowed: [Int] = [300, 900, 1800]
+    static let allowed: [Int] = [30, 300, 900, 1800]
 
     @Published var seconds: Int {
         didSet { UserDefaults.standard.set(seconds, forKey: Self.key) }

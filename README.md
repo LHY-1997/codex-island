@@ -71,9 +71,7 @@ providers' own usage endpoints.
 - **Display selection.** Auto-pick a notched display or pin the island to a
   specific connected display. Non-notched displays offer compact and
   notch-style widths.
-- **Configurable safe polling.** Choose 5m, 15m, or 30m. The app does not offer
-  sub-5-minute polling because Anthropic rate-limits the usage endpoint
-  aggressively.
+- **Configurable polling.** Choose 30s, 5m, 15m, or 30m.
 - **Universal binary.** `build.sh` compiles arm64 and x86_64 slices and merges
   them with `lipo`, targeting macOS 13+.
 - **Auto-updates via Sparkle.** The app checks the appcast attached to the
@@ -183,7 +181,7 @@ memory so showing it again does not require a reset.
 Settings is a custom `NSWindow`, not the system Settings scene. The app still
 runs as an accessory app with no Dock icon and no menu bar.
 
-- **General:** Launch at Login, 5m/15m/30m refresh interval, app language,
+- **General:** Launch at Login, 30s/5m/15m/30m refresh interval, app language,
   Always show usage, Low Power Mode, configurable limit alerts, and Sparkle
   update controls.
 - **Display:** used/remaining percentages, Usage and Cost visualization styles,
@@ -326,9 +324,8 @@ Run `codex login` to refresh the credentials in `~/.codex/auth.json`.
 That is intentional. `UsageStore` keeps the previous good values when a refresh
 returns only errors, so a temporary 429 does not turn the panel into 0%.
 
-**Why can I not choose 30-second polling?**
-Anthropic rate-limits `/api/oauth/usage` aggressively at the account level. The
-app exposes 5m, 15m, and 30m only.
+**Which refresh intervals are available?**
+The app offers 30 seconds, 5 minutes, 15 minutes, and 30 minutes.
 
 **Does it work without a notch?**
 Yes. It falls back to a compact menu-bar pill; Settings can switch it to the
