@@ -766,6 +766,7 @@ struct SettingsView: View {
 
     private static func label(for seconds: Int) -> String {
         switch seconds {
+        case 30: return "30s"
         case 300: return "5m"
         case 900: return "15m"
         case 1800: return "30m"

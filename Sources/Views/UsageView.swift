@@ -103,13 +103,27 @@ struct ChartsBlock: View {
                 ReauthState(color: color, usage: usage)
                     .transition(.chartSwap.animation(.chartSwap))
             } else {
-                HStack(spacing: 18) {
-                    ChartTile(style: style, color: color, labelKey: "5h",
-                              window: usage.fiveHour, seed: seed,
-                              provider: provider, windowKind: .fiveHour)
-                    ChartTile(style: style, color: color, labelKey: "week",
-                              window: usage.weekly, seed: seed + 1,
-                              provider: provider, windowKind: .weekly)
+                Group {
+                    if provider == .codex {
+                        // Codex 的周额度沿用主数据槽位，透明占位保留原有半宽卡片尺寸。
+                        HStack(spacing: 18) {
+                            ChartTile(style: style, color: color, labelKey: "week",
+                                      window: usage.fiveHour, seed: seed,
+                                      provider: provider, windowKind: .fiveHour)
+                            Color.clear
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 96)
+                        }
+                    } else {
+                        HStack(spacing: 18) {
+                            ChartTile(style: style, color: color, labelKey: "5h",
+                                      window: usage.fiveHour, seed: seed,
+                                      provider: provider, windowKind: .fiveHour)
+                            ChartTile(style: style, color: color, labelKey: "week",
+                                      window: usage.weekly, seed: seed + 1,
+                                      provider: provider, windowKind: .weekly)
+                        }
+                    }
                 }
                 .transition(.chartSwap.animation(.chartSwap))
             }

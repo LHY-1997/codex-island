@@ -27,8 +27,7 @@ final class UsageStore: ObservableObject {
     private let netQueue = DispatchQueue(label: "UsageStore.network")
     private var lastNetStatus: NWPath.Status?
 
-    /// Anthropic's /api/oauth/usage is aggressively rate-limited per token.
-    /// `RefreshIntervalStore` enforces a 5-minute floor (300/900/1800).
+    /// 刷新间隔由设置项统一提供，包含用户可选的 30 秒档位。
     private var pollInterval: TimeInterval {
         TimeInterval(RefreshIntervalStore.shared.seconds)
     }
