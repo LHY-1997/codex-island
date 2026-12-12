@@ -70,6 +70,46 @@ struct WakeRecoveryTests {
         expect(WakeScheduling.overdueSlack == 120, "overdue slack is two minutes")
         expect(WakeScheduling.graceDelay == 60, "wake grace is one minute")
 
+        // 复现长睡漏掉定时器、唤醒后的首分钟以及跨过等待截止时间的连续触发。
+        let graceUntil = now.addingTimeInterval(WakeScheduling.graceDelay)
+        expect(
+            WakeScheduling.timerAction(
+                now: now, expected: now.addingTimeInterval(-3600), graceUntil: nil, pollInterval: 10
+            ) == .wake,
+            "10s: an overdue tick begins wake recovery"
+        )
+        for tick in 1...8 {
+            let fire = now.addingTimeInterval(TimeInterval(tick * 10))
+            let action = WakeScheduling.timerAction(
+                now: fire, expected: fire, graceUntil: graceUntil, pollInterval: 10)
+            expect(
+                action == (tick < 6 ? .codexOnly : .refresh),
+                "10s: poll at +\(tick * 10)s without extending wake grace"
+            )
+        }
+
+        // 短睡后长周期的到期请求仍须等到原截止时间，正常轮询则不受影响。
+        for interval: TimeInterval in [300, 900, 1800] {
+            expect(
+                WakeScheduling.timerAction(
+                    now: now, expected: now, graceUntil: graceUntil, pollInterval: interval
+                ) == .waitForGrace,
+                "long preset waits during wake grace: \(interval)s"
+            )
+            expect(
+                WakeScheduling.timerAction(
+                    now: graceUntil, expected: graceUntil, graceUntil: graceUntil, pollInterval: interval
+                ) == .refresh,
+                "long preset resumes at the fixed deadline: \(interval)s"
+            )
+        }
+        expect(
+            WakeScheduling.timerAction(
+                now: now, expected: now, graceUntil: nil, pollInterval: 10
+            ) == .refresh,
+            "10s: ordinary polling is unchanged"
+        )
+
         // MARK: wake-refresh gating — long sleeps refresh, lid flips don't
 
         expect(

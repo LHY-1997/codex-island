@@ -47,8 +47,7 @@ final class UsageStore: ObservableObject {
     /// fallback.
     private var tokenRefreshPingAttempted = false
 
-    /// Anthropic's /api/oauth/usage is aggressively rate-limited per token.
-    /// `RefreshIntervalStore` enforces a 5-minute floor (300/900/1800).
+    // 10 秒是轮询间隔，Claude 的五分钟下限另由 ClaudeRequestGate 保证。
     private var pollInterval: TimeInterval {
         TimeInterval(RefreshIntervalStore.shared.seconds)
     }
@@ -72,8 +71,13 @@ final class UsageStore: ObservableObject {
         }
     }
 
-    func refresh() {
-        ProviderConnectionStore.shared.refreshSelected()
+    func refresh(codexOnly: Bool = false) {
+        // 等待期内只刷新已选中的 Codex，避免提前请求其他服务或改写空刷新时间。
+        if codexOnly {
+            guard ProviderVisibilityStore.shared.codexVisible else { return }
+        } else {
+            ProviderConnectionStore.shared.refreshSelected()
+        }
         if loading { return }
         // Demo mode for screen recordings: skip the network entirely and
         // inject hand-tuned values that read as "real, healthy heavy-user
@@ -132,7 +136,10 @@ final class UsageStore: ObservableObject {
         }
 
         let selection = ProviderVisibilityStore.shared.selected
-        updateCredentialStoreWatch(claudeSelected: selection.contains(.claude))
+        // 局部刷新保留现有 Claude 凭据监听状态。
+        if !codexOnly {
+            updateCredentialStoreWatch(claudeSelected: selection.contains(.claude))
+        }
 
         loading = true
         refreshTask?.cancel()
@@ -148,7 +155,8 @@ final class UsageStore: ObservableObject {
             async let codexResetCreditsResult = selection.contains(.codex) ? UsageFetcher.fetchCodexResetCredits() : nil
             let coolingDown = claudeCooldown.isActive(at: Date())
             var cl: AppUsage?
-            if !coolingDown && selection.contains(.claude) {
+            // 快速轮询不得消耗 Claude 请求额度。
+            if !codexOnly && !coolingDown && selection.contains(.claude) {
                 cl = await fetchClaudeIfAllowed()
             }
             let c = await codexResult
@@ -459,17 +467,19 @@ final class UsageStore: ObservableObject {
     /// land right as the lid opens. Recognize the overdue fire and defer it
     /// past the burst instead of burning it.
     private func timerFired() {
-        if WakeScheduling.isOverdueFire(now: Date(), expected: nextExpectedFire) {
-            armTimer()
-            deferPostWakeRefresh()
-        } else if let grace = wakeGraceUntil, Date() < grace {
-            // A pending fire preserved across a short nap can land inside
-            // the grace window — defer it like the catch-up fire instead of
-            // probing the still-associating network.
-            nextExpectedFire = Date().addingTimeInterval(pollInterval)
-            deferPostWakeRefresh()
-        } else {
-            nextExpectedFire = Date().addingTimeInterval(pollInterval)
+        let now = Date()
+        // 先按原计划判断是否错过触发，再记录下次时间。普通触发不能重置唤醒等待。
+        let action = WakeScheduling.timerAction(
+            now: now, expected: nextExpectedFire, graceUntil: wakeGraceUntil, pollInterval: pollInterval)
+        nextExpectedFire = now.addingTimeInterval(pollInterval)
+        switch action {
+        case .wake:
+            beginWakeRecovery(rearm: true)
+        case .codexOnly:
+            refresh(codexOnly: true)
+        case .waitForGrace:
+            scheduleWakeRefreshIfNeeded()
+        case .refresh:
             refresh()
         }
     }
@@ -498,40 +508,37 @@ final class UsageStore: ObservableObject {
             ) { [weak self] _ in
                 Task { @MainActor [weak self] in
                     guard let self else { return }
-                    // Re-arm only when the scheduled fire was slept through.
-                    // A sub-interval nap keeps its pending cadence — an
-                    // unconditional re-arm silently postponed the next poll
-                    // by a full interval on every lid flip.
-                    if self.nextExpectedFire.map({ Date() >= $0 }) ?? true {
-                        self.armTimer()
-                    }
-                    self.deferPostWakeRefresh()
+                    // 短周期从唤醒重新计时，长周期保留尚未到期的原计划。
+                    let missed = self.nextExpectedFire.map { Date() >= $0 } ?? true
+                    self.beginWakeRecovery(rearm: missed || self.pollInterval <= WakeScheduling.graceDelay)
                 }
             },
         ]
     }
 
-    /// Schedule the first post-wake refresh after a grace delay, replacing
-    /// any pending one. Skipped entirely after short naps — the data is
-    /// fresher than one poll interval, and refreshing every lid flip would
-    /// undercut the 5-minute floor. The freshness recheck inside the task
-    /// also collapses the didWake/catch-up overlap into a single probe.
-    private func deferPostWakeRefresh() {
-        // The grace window arms on EVERY wake — even when no off-schedule
-        // refresh is warranted — so the network monitor's transition refresh
-        // (Wi-Fi re-associating seconds after the lid opens) never probes
-        // into the wake burst either.
-        wakeGraceUntil = Date().addingTimeInterval(WakeScheduling.graceDelay)
-        guard WakeScheduling.shouldRefreshAfterWake(
-            lastPoll: lastUpdated, now: Date(), pollInterval: pollInterval
-        ) else { return }
+    // 只有真正唤醒或检测到严重逾期才开启新一轮等待，并撤销上次唤醒的补刷。
+    private func beginWakeRecovery(rearm: Bool) {
         wakeRefreshTask?.cancel()
+        wakeRefreshTask = nil
+        wakeGraceUntil = Date().addingTimeInterval(WakeScheduling.graceDelay)
+        if rearm { armTimer() }
+        scheduleWakeRefreshIfNeeded()
+    }
+
+    private func scheduleWakeRefreshIfNeeded() {
+        // 10 秒档由周期定时器接管，避免第 60 秒补刷与正常请求互相取消。
+        guard pollInterval > WakeScheduling.graceDelay, wakeRefreshTask == nil,
+              WakeScheduling.shouldRefreshAfterWake(
+                lastPoll: lastUpdated, now: Date(), pollInterval: pollInterval
+              ) else { return }
         wakeRefreshTask = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: UInt64(WakeScheduling.graceDelay * 1_000_000_000))
-            guard let self, !Task.isCancelled else { return }
-            guard WakeScheduling.shouldRefreshAfterWake(
-                lastPoll: self.lastUpdated, now: Date(), pollInterval: self.pollInterval
-            ) else { return }
+            guard let self else { return }
+            // 沿用本次唤醒的固定截止时间，短睡后落在等待期内的定时器也只补刷一次。
+            await self.waitOutWakeGrace()
+            guard !Task.isCancelled, self.pollInterval > WakeScheduling.graceDelay,
+                  WakeScheduling.shouldRefreshAfterWake(
+                    lastPoll: self.lastUpdated, now: Date(), pollInterval: self.pollInterval
+                  ) else { return }
             self.refreshTask?.cancel()
             await self.refreshTask?.value
             if !Task.isCancelled { self.refresh() }
