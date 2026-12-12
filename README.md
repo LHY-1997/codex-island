@@ -2,6 +2,16 @@
 
 [English](README.md) | [简体中文](README.zh-CN.md)
 
+> **Custom v0.4.3 build · 10-second Codex polling after wake** · [中文说明](README.zh-CN.md)
+>
+> Choose **10s** in Settings to resume Codex polling about 10 seconds after your Mac wakes.
+> Previously, each tick restarted the 60-second wake delay indefinitely. The deadline now
+> stays fixed. Only Codex polls during that first minute. Claude retains its five-minute
+> minimum between automatic requests and its rate-limit cooldown.
+>
+> [Build this branch from source](#build-from-source) to get the fix. Homebrew, upstream
+> releases, and in-app updates install the upstream build and may replace these changes.
+
 <p align="center">
   <img src="Assets/codexisland-logo.png" width="160" alt="CodexIsland logo">
 </p>
@@ -101,9 +111,8 @@ for authentication details and data limitations.
 - **Display selection.** Auto-pick a notched display or pin the island to a
   specific connected display. Non-notched displays offer compact and
   notch-style widths.
-- **Configurable safe polling.** Choose 5m, 15m, or 30m. The app does not offer
-  sub-5-minute polling because Anthropic rate-limits the usage endpoint
-  aggressively.
+- **Configurable polling.** Choose 10s, 5m, 15m, or 30m. Claude automatic
+  requests remain at least five minutes apart.
 - **Universal binary.** `build.sh` compiles arm64 and x86_64 slices and merges
   them with `lipo`, targeting macOS 13+.
 - **Auto-updates via Sparkle.** The app checks the appcast attached to the
@@ -214,7 +223,7 @@ memory so showing it again does not require a reset.
 Settings is a custom `NSWindow`, not the system Settings scene. The app still
 runs as an accessory app with no Dock icon and no menu bar.
 
-- **General:** Launch at Login, 5m/15m/30m refresh interval, app language,
+- **General:** Launch at Login, 10s/5m/15m/30m refresh interval, app language,
   Always show usage, Low Power Mode, configurable limit alerts, and Sparkle
   update controls.
 - **Display:** used/remaining percentages, Usage and Cost visualization styles,
@@ -238,7 +247,7 @@ changing the app language offers to restart CodexIsland.
 Requires macOS 13+ and a Swift toolchain from Xcode / Command Line Tools.
 
 ```sh
-git clone https://github.com/ericjypark/codex-island
+git clone --branch fix/0.4.3-10s-wake https://github.com/LHY-1997/codex-island.git
 cd codex-island
 ./build.sh
 open build/CodexIsland.app
@@ -372,9 +381,9 @@ Run `codex login` to refresh the credentials in `~/.codex/auth.json`.
 That is intentional. `UsageStore` keeps the previous good values when a refresh
 returns only errors, so a temporary 429 does not turn the panel into 0%.
 
-**Why can I not choose 30-second polling?**
-Anthropic rate-limits `/api/oauth/usage` aggressively at the account level. The
-app exposes 5m, 15m, and 30m only.
+**Why does Claude update less often than Codex on the 10s setting?**
+Anthropic rate-limits `/api/oauth/usage`. Claude waits through the first minute
+after wake and keeps at least five minutes between automatic requests.
 
 **Does it work without a notch?**
 Yes. It falls back to a compact menu-bar pill; Settings can switch it to the
