@@ -28,10 +28,21 @@ enum WakeScheduling {
         return now.timeIntervalSince(expected) > overdueSlack
     }
 
-    /// Whether a wake should schedule an off-schedule refresh. A lid flip
-    /// after a short nap doesn't need one — the data is fresher than one poll
-    /// interval, and refreshing every wake would undercut the 5-minute floor
-    /// the presets enforce against Anthropic's limiter.
+    // 唤醒后的等待截止时间只由唤醒事件设置，普通定时器不会延长它。
+    enum TimerAction {
+        case wake, codexOnly, waitForGrace, refresh
+    }
+
+    static func timerAction(
+        now: Date, expected: Date?, graceUntil: Date?, pollInterval: TimeInterval
+    ) -> TimerAction {
+        if isOverdueFire(now: now, expected: expected) { return .wake }
+        guard let graceUntil, now < graceUntil else { return .refresh }
+        // 10 秒档允许 Codex 先恢复，其余服务仍避开唤醒后的首分钟。
+        return pollInterval <= graceDelay ? .codexOnly : .waitForGrace
+    }
+
+    // 长周期仅在上次数据已过一个刷新周期时才需要额外补刷。
     static func shouldRefreshAfterWake(
         lastPoll: Date?, now: Date, pollInterval: TimeInterval
     ) -> Bool {

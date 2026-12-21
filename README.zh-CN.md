@@ -2,6 +2,16 @@
 
 [English](README.md) | [简体中文](README.zh-CN.md)
 
+> **v0.4.4 定制版 · Codex 10 秒刷新与唤醒修复**
+>
+> 在设置中将刷新间隔设为 **10s**。Mac 唤醒约 10 秒后，CodexIsland 会自动请求 Codex 用量，之后每 10 秒轮询一次。网络恢复较慢时，读数可能稍晚更新。
+>
+> 原来的 10 秒定时器会反复重置唤醒后的 60 秒等待，导致自动刷新一直停住。修复后，等待截止时间固定，首分钟只轮询已选中的 Codex。Claude 仍保留唤醒等待、至少 5 分钟的自动请求间隔和限流冷却。
+>
+> [唤醒回归测试](Tests/WakeRecoveryTests.swift)覆盖了定时器逾期、首分钟内连续触发、跨过第 60 秒以及 5、15、30 分钟档位。模拟唤醒时，定时器从第 10 秒到第 70 秒连续触发 7 次，第 60 秒只触发一次。
+>
+> 请按[从源码构建](#从源码构建)使用此分支。下方 Homebrew、官方发布包和应用内更新均指向上游，安装官方版本可能覆盖定制功能。
+
 <p align="center">
   <img src="Assets/codexisland-logo.png" width="160" alt="CodexIsland logo">
 </p>
@@ -27,7 +37,7 @@ CodexIsland 是一个原生 macOS 悬浮层，把 MacBook 刘海变成类似 Dyn
 - **手动刷新。** 点击面板头部的同步状态即可立即重新拉取数据。
 - **低功耗模式。** 可以隐藏常驻辉光，只在刷新、悬停或接近限额提醒时显示。
 - **无 Dock 图标设置窗口。** 应用以 accessory app 运行，通过面板里的齿轮打开自定义设置窗口。
-- **安全轮询间隔。** 支持 5 分钟、15 分钟、30 分钟；不提供低于 5 分钟的轮询，避免触发 Anthropic 用量接口的严格限流。
+- **刷新间隔。** 可选 10 秒、5 分钟、15 分钟或 30 分钟。Claude 自动请求间隔至少为 5 分钟。
 - **通用二进制。** `build.sh` 会编译 arm64 和 x86_64 两个切片，并用 `lipo` 合并，目标为 macOS 13+。
 - **Sparkle 自动更新。** 启动时和每天一次检查最新 GitHub Release 的 appcast，安装前会提示用户确认。
 - **原生隐私边界。** 没有应用遥测、崩溃上报、第三方分析或代理服务。
@@ -99,7 +109,7 @@ Claude：
 | 图表样式 | `StylePref` | `MacIsland.chartStyle` | `rails`, `ring`, `capacity`, `telemetry`, `stepped` |
 | 成本样式 | `CostStylePref` | `MacIsland.costStyle` | `dollar`, `multi`, `tokens`, `spark` |
 | Token 统计 | `TokenCountModeStore` | `MacIsland.tokenCountMode` | `all`, `billable` |
-| 刷新间隔 | `RefreshIntervalStore` | `MacIsland.refreshInterval` | `300`, `900`, `1800` |
+| 刷新间隔 | `RefreshIntervalStore` | `MacIsland.refreshInterval` | `10`, `300`, `900`, `1800` |
 | 低功耗模式 | `LowPowerModeStore` | `MacIsland.lowPowerMode` | Boolean，默认 `false` |
 | Claude 可见 | `ProviderVisibilityStore` | `MacIsland.claudeVisible` | Boolean，默认 `true` |
 | Codex 可见 | `ProviderVisibilityStore` | `MacIsland.codexVisible` | Boolean，默认 `true` |
@@ -112,7 +122,7 @@ Claude：
 需要 macOS 13+ 和来自 Xcode / Command Line Tools 的 Swift 工具链。
 
 ```sh
-git clone https://github.com/ericjypark/codex-island
+git clone --branch fix/0.4.4-10s-wake https://github.com/LHY-1997/codex-island.git
 cd codex-island
 ./build.sh
 open build/CodexIsland.app
