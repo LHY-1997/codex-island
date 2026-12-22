@@ -10,7 +10,7 @@
 
 CodexIsland 是一个原生 macOS 悬浮层，把 MacBook 刘海变成类似 Dynamic Island 的实时用量状态。它支持 Claude Code 和 Codex，用悬停预览 5 小时窗口，用点击展开完整面板，展示 5 小时与周窗口的用量、重置时间、图表样式，以及从本地会话日志估算的美元成本和 token 吞吐量。
 
-应用免费、开源、未签名，并且以本地优先为原则。它读取 Claude Code 和 Codex 命令行工具已经写入本机的凭据，只调用对应服务自己的用量接口。
+应用免费、源码可见、未签名，并且以本地优先为原则。它读取 Claude Code 和 Codex 命令行工具已经写入本机的凭据，只调用对应服务自己的用量接口。
 
 ## 功能
 
@@ -50,7 +50,7 @@ brew install --cask ericjypark/tap/codexisland
 xattr -dr com.apple.quarantine /Applications/CodexIsland.app
 ```
 
-CodexIsland 未签名，因为 Apple Developer ID 证书需要每年付费，而这个项目是免费的开源软件。上面的命令会移除 macOS Gatekeeper quarantine 属性，避免 “Apple 无法检查是否包含恶意软件” 的拦截。源码就在这个仓库里，可以自行审计。
+CodexIsland 未签名，因为 Apple Developer ID 证书需要每年付费，而这个项目是免费的源码可见软件。上面的命令会移除 macOS Gatekeeper quarantine 属性，避免 “Apple 无法检查是否包含恶意软件” 的拦截。源码就在这个仓库里，可以自行审计。
 
 不想用终端时，可以先把 `CodexIsland.app` 拖进 `/Applications`，尝试打开一次，随后到 **系统设置 -> 隐私与安全性** 底部找到被拦截的 CodexIsland 提示，点击 **仍要打开**，再重新启动应用。
 
@@ -140,3 +140,7 @@ npm install --global create-dmg
 `release.sh` 会运行原生构建，把 `.app` 复制到 `dist/`，应用 ad-hoc codesign，创建 `dist/CodexIsland-X.Y.Z.dmg`，并输出文件大小和 SHA-256。
 
 推送 `v*` tag 会触发 `.github/workflows/release.yml`，在 `macos-15` 上构建 DMG、计算 checksum、发布 GitHub Release，并在配置了 `HOMEBREW_TAP_TOKEN` 时同步 cask 到 `ericjypark/homebrew-tap`。
+
+## 许可证
+
+上游代码仍采用 [MIT 许可证](LICENSE)。[本 fork 的改动](https://github.com/LHY-1997/codex-island/compare/ec09cb6c921d93686bc58cc37132e40179e4976c...5563ae963f1bebe99d032ba40c41d3c5a82c95bc)中由 LHY-1997 拥有版权的新增内容另按 [MITNC-1.0](LICENSE-MITNC) 授权，具体范围见该文件。此前已授予的 MIT 权利继续有效；其他贡献者的内容保留原有条款。
