@@ -24,7 +24,7 @@ history.
 https://github.com/user-attachments/assets/195beeff-0f70-4d6b-8f3d-9f31d9c0b989
 
 
-The app is free, open source, unsigned, and local-first. It reads credentials
+The app is free, source-available, unsigned, and local-first. It reads credentials
 already written by Claude Code / Claude Desktop and Codex, then calls only the
 providers' own usage endpoints.
 
@@ -108,7 +108,7 @@ xattr -dr com.apple.quarantine /Applications/CodexIsland.app
 <summary>Why is the dequarantine command necessary?</summary>
 
 CodexIsland is unsigned because Apple charges $99/year for a Developer ID
-certificate, and this is a free open-source project. The command removes the
+certificate, and this is a free source-available project. The command removes the
 macOS Gatekeeper quarantine attribute that triggers the "cannot be opened
 because Apple cannot check it for malicious software" warning. The source code
 is in this repository for audit.
@@ -370,7 +370,7 @@ notes.
 
 ## License
 
-MIT - see [LICENSE](LICENSE).
+Upstream code remains under the [MIT License](LICENSE). Copyrightable additions owned by LHY-1997 in [this fork's changes](https://github.com/LHY-1997/codex-island/compare/4811a0e97e7dc90f39e933394af18a6d584103d1...b215d0d25f07dfeaf20e9887cf42d2cd498ba758) are also offered under [MITNC-1.0](LICENSE-MITNC); see that file for scope. Previously granted MIT permissions remain effective. Third-party contributions retain their original terms.
 
 <a href="https://www.star-history.com/?type=date&repos=ericjypark%2Fcodex-island">
  <picture>
